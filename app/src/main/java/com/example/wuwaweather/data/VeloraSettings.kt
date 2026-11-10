@@ -3,6 +3,8 @@ package com.example.wuwaweather.data
 import android.content.Context
 import com.example.wuwaweather.i18n.I18n
 import com.example.wuwaweather.prayer.Madhab
+import com.example.wuwaweather.prayer.AdhanRule
+import com.example.wuwaweather.prayer.AdhanTimes
 import com.example.wuwaweather.prayer.Prayer
 import com.example.wuwaweather.prayer.PrayerMethod
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +40,10 @@ data class SettingsData(
     val eventReminders: Boolean = true,
     val briefingEnabled: Boolean = false,
     /** Minutes after midnight, e.g. 420 = 7:00 AM. */
-    val briefingMinutes: Int = 7 * 60
+    val briefingMinutes: Int = 7 * 60,
+    /** Show and alert at the mosque's Adhan time instead of when the waqt starts. */
+    val useAdhanTimes: Boolean = false,
+    val adhanRules: Map<Prayer, AdhanRule> = AdhanTimes.DEFAULTS
 ) {
     val isBangla: Boolean get() = language == "bn"
 }
@@ -76,7 +81,9 @@ object VeloraSettings {
             healthAlerts = p.getBoolean("health_alerts", d.healthAlerts),
             eventReminders = p.getBoolean("event_reminders", d.eventReminders),
             briefingEnabled = p.getBoolean("briefing_enabled", d.briefingEnabled),
-            briefingMinutes = p.getInt("briefing_minutes", d.briefingMinutes)
+            briefingMinutes = p.getInt("briefing_minutes", d.briefingMinutes),
+            useAdhanTimes = p.getBoolean("use_adhan_times", d.useAdhanTimes),
+            adhanRules = AdhanTimes.decode(p.getString("adhan_rules", null))
         )
         I18n.bangla = loaded.isBangla
         _state.value = loaded
@@ -108,6 +115,8 @@ object VeloraSettings {
             .putBoolean("event_reminders", next.eventReminders)
             .putBoolean("briefing_enabled", next.briefingEnabled)
             .putInt("briefing_minutes", next.briefingMinutes)
+            .putBoolean("use_adhan_times", next.useAdhanTimes)
+            .putString("adhan_rules", AdhanTimes.encode(next.adhanRules))
             .apply()
         I18n.bangla = next.isBangla
         _state.value = next

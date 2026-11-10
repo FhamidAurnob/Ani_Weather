@@ -69,7 +69,7 @@ fun DailyCard(items: List<DailyItem>, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return
     val lowest = items.minOf { it.min }
     val highest = items.maxOf { it.max }
-    GlassCard(modifier, title = tr("5-day forecast", "৫ দিনের পূর্বাভাস")) {
+    GlassCard(modifier, title = tr("${items.size}-day forecast", "${items.size} দিনের পূর্বাভাস")) {
         items.forEachIndexed { i, day ->
             if (i > 0) HorizontalDivider(color = Velora.Divider, thickness = 0.5.dp)
             Row(

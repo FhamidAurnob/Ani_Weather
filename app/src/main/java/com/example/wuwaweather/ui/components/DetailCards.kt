@@ -65,6 +65,7 @@ fun DetailsSection(bundle: WeatherBundle, modifier: Modifier = Modifier) {
             PressureTile(c.pressure, Modifier.weight(1f))
         }
         SunCard(c)
+        MoonCard(c)
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             val km = if (units == UnitSystem.IMPERIAL) c.visibility / 0.621371 else c.visibility
             SimpleTile(tr("Visibility", "দৃশ্যমানতা"), formatDistance(c.visibility, units), visibilityNote(km), Modifier.weight(1f))

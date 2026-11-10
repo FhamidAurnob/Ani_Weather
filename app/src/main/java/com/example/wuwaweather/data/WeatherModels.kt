@@ -4,6 +4,19 @@ package com.example.wuwaweather.data
 enum class Condition { CLEAR, PARTLY_CLOUDY, CLOUDS, DRIZZLE, RAIN, THUNDER, SNOW, FOG;
 
     companion object {
+        /** Maps WMO weather codes used by Open-Meteo (https://open-meteo.com/en/docs). */
+        fun fromWmo(code: Int?): Condition = when (code) {
+            0 -> CLEAR
+            1, 2 -> PARTLY_CLOUDY
+            3 -> CLOUDS
+            45, 48 -> FOG
+            in 51..57 -> DRIZZLE
+            in 61..67, in 80..82 -> RAIN
+            in 71..77, 85, 86 -> SNOW
+            in 95..99 -> THUNDER
+            else -> CLOUDS
+        }
+
         /** Maps OpenWeather condition ids (https://openweathermap.org/weather-conditions). */
         fun fromId(id: Int?, main: String? = null): Condition = when (id) {
             in 200..299 -> THUNDER
@@ -30,7 +43,8 @@ enum class Condition { CLEAR, PARTLY_CLOUDY, CLOUDS, DRIZZLE, RAIN, THUNDER, SNO
 /** Where to load weather for. */
 sealed interface Place {
     data class City(val name: String) : Place
-    data class Coords(val lat: Double, val lon: Double) : Place
+    /** [label] = a nicer area name from the phone's geocoder, e.g. "Khilgaon, Dhaka". */
+    data class Coords(val lat: Double, val lon: Double, val label: String? = null) : Place
 }
 
 /** Metric = °C, m/s, km. Imperial = °F, mph, mi. */

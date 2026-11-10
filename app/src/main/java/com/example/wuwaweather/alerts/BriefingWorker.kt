@@ -76,7 +76,7 @@ class BriefingWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 "যোহর ${AlarmScheduler.formatTime(prayers[Prayer.DHUHR], home.tzOffsetSeconds)} · মাগরিব ${AlarmScheduler.formatTime(prayers[Prayer.MAGHRIB], home.tzOffsetSeconds)}"
             )
         }
-        Events.on(today, s.hijriOffset).forEach { lines += "★ ${it.title}" }
+        Events.on(today, s.hijriOffset).forEach { lines += (if (it.isMoon) "☾ " else "★ ") + it.title }
 
         val title = tr("Good morning · ", "শুভ সকাল · ") + home.name + (hijri?.let { " · $it" } ?: "")
         Notifications.show(ctx, Notifications.CH_REMINDERS, 8200, title.localDigits(), lines.joinToString("\n").localDigits())

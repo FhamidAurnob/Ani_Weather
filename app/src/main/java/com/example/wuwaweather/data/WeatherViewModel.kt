@@ -101,7 +101,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         // Short brand moment; longer only if there's nothing cached to show yet
         viewModelScope.launch {
             val hasCache = _state.value.pages.firstOrNull()?.bundle != null
-            delay(if (hasCache) 700 else 1600)
+            // Long enough for the logo animation (1 s) to finish and be seen
+            delay(if (hasCache) 1800 else 2000)
             while (_state.value.pages.firstOrNull()?.let { it.isLoading && it.bundle == null } == true) delay(100)
             _state.update { it.copy(showSplash = false) }
         }
@@ -114,6 +115,18 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         !prefs.getBoolean(KEY_ASKED_LOCATION, false) && !location.hasPermission()
 
     fun hasLocationPermission() = location.hasPermission()
+
+    fun hasPreciseLocation() = location.hasFine()
+
+    /**
+     * People who allowed only approximate location before get one chance to switch to precise,
+     * so the app shows their actual area (e.g. Khilgaon instead of a nearby station).
+     */
+    fun shouldAskPreciseOnStart(): Boolean =
+        location.hasPermission() && !location.hasFine() &&
+            prefs.getBoolean(KEY_USE_LOCATION, false) && !prefs.getBoolean(KEY_ASKED_PRECISE, false)
+
+    fun markPreciseAsked() = prefs.edit().putBoolean(KEY_ASKED_PRECISE, true).apply()
 
     fun onLocationPermissionResult(granted: Boolean, userInitiated: Boolean) {
         prefs.edit().putBoolean(KEY_ASKED_LOCATION, true).apply()
@@ -324,6 +337,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_UNITS = "units"
         const val KEY_USE_LOCATION = "use_location"
         const val KEY_ASKED_LOCATION = "asked_location"
+        const val KEY_ASKED_PRECISE = "asked_precise"
         const val DEFAULT_CITY = "Dhaka"
     }
 }

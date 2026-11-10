@@ -404,6 +404,8 @@ private fun DayCell(
     onClick: () -> Unit
 ) {
     val holiday = dayEvents.any { it.isHoliday }
+    val fullMoon = dayEvents.any { it.isMoon && it.isFullMoon }
+    val newMoon = dayEvents.any { it.isMoon && !it.isFullMoon }
     val shape = RoundedCornerShape(14.dp)
     val ramadan = hijri?.isRamadan == true
     Box(
@@ -445,8 +447,15 @@ private fun DayCell(
                     Modifier.size(4.dp).clip(CircleShape)
                         .background(if (hasNotes) (if (isSelected) Color(0xFF1A1A1A) else Velora.Rain) else Color.Transparent)
                 )
-                if (dayEvents.isNotEmpty()) {
+                if (dayEvents.any { !it.isMoon }) {
                     Box(Modifier.size(4.dp).clip(CircleShape).background(if (isSelected) Color(0xFF1A1A1A) else Velora.Accent))
+                }
+                // Purnima = filled moon dot, Amavasya = hollow moon dot
+                if (fullMoon) {
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(if (isSelected) Color(0xFF1A1A1A) else Color(0xFFF3EFD9)))
+                }
+                if (newMoon) {
+                    Box(Modifier.size(5.dp).clip(CircleShape).border(1.dp, if (isSelected) Color(0xFF1A1A1A) else Color(0xFFF3EFD9), CircleShape))
                 }
             }
         }
@@ -475,7 +484,12 @@ private fun DayNotesCard(
     ) {
         events.forEach { e ->
             Text(
-                (if (e.isHoliday) "● " else "◦ ") + e.title + if (e.isHoliday) tr(" · holiday", " · ছুটি") else "",
+                (when {
+                    e.isMoon && e.isFullMoon -> "🌕 "
+                    e.isMoon -> "🌑 "
+                    e.isHoliday -> "● "
+                    else -> "◦ "
+                }) + e.title + if (e.isHoliday) tr(" · holiday", " · ছুটি") else "",
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (e.isHoliday) Color(0xFFFF8A80) else Velora.Accent
             )

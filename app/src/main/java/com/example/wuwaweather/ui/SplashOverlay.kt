@@ -42,7 +42,7 @@ import com.example.wuwaweather.ui.theme.Velora
 @Composable
 fun SplashOverlay() {
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1000, easing = FastOutSlowInEasing)) }
 
     Box(Modifier.fillMaxSize()) {
         LiveSky(Condition.CLEAR, isDay = false)

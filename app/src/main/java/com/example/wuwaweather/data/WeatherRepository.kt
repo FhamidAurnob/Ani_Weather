@@ -57,7 +57,14 @@ class WeatherRepository {
                 val uv = extras?.current?.uvIndex?.let { UvInfo(it, extras.daily?.uvIndexMax?.firstOrNull()) }
                 val nowcast = NowcastAnalyzer.nowcast(extras, System.currentTimeMillis() / 1000, current.timezone)
 
-                buildBundle(current, forecastCall.await(), air, uv, units).copy(nowcast = nowcast)
+                val bundle = buildBundle(current, forecastCall.await(), air, uv, units)
+                val label = (place as? Place.Coords)?.label
+                bundle.copy(
+                    nowcast = nowcast,
+                    daily = tenDay(extras, units, bundle.current) ?: bundle.daily,
+                    // Show the real neighbourhood (e.g. Khilgaon) instead of the nearest weather-station area
+                    current = if (label != null) bundle.current.copy(city = label, country = null) else bundle.current
+                )
             }
         } catch (e: IOException) {
             throw WeatherException(tr("No internet connection", "ইন্টারনেট সংযোগ নেই"))
@@ -173,6 +180,30 @@ class WeatherRepository {
                 popPercent = ((slots.maxOf { it.pop ?: 0.0 }) * 100).roundToInt()
             )
         }.take(5)
+    }
+
+    /** 10-day forecast from Open-Meteo (OpenWeather's free plan only has 5 days). */
+    private fun tenDay(res: com.example.wuwaweather.OpenMeteoUvResponse?, units: UnitSystem, current: CurrentWeather): List<DailyItem>? {
+        val d = res?.daily ?: return null
+        val times = d.time ?: return null
+        val tz = current.tzOffsetSeconds
+        val todayKey = format(current.observedAt, tz, "yyyyMMdd", Locale.US)
+        fun t(c: Double) = (if (units == UnitSystem.IMPERIAL) c * 9 / 5 + 32 else c).roundToInt()
+        val items = times.indices.mapNotNull { i ->
+            val max = d.tempMax?.getOrNull(i) ?: return@mapNotNull null
+            val min = d.tempMin?.getOrNull(i) ?: return@mapNotNull null
+            // Daily times are local midnight; add a few hours so the date can't slip a day
+            val dayKey = format(times[i] + 6 * 3600, tz, "yyyyMMdd", Locale.US)
+            val isToday = dayKey == todayKey
+            DailyItem(
+                label = if (isToday) tr("Today", "আজ") else format(times[i] + 6 * 3600, tz, "EEE"),
+                min = if (isToday) minOf(t(min), current.temp) else t(min),
+                max = if (isToday) maxOf(t(max), current.temp) else t(max),
+                condition = if (isToday) current.condition else Condition.fromWmo(d.weatherCode?.getOrNull(i)),
+                popPercent = d.popMax?.getOrNull(i) ?: 0
+            ) to dayKey
+        }.filter { it.second >= todayKey }.map { it.first }
+        return items.takeIf { it.size >= 6 }?.take(10)
     }
 
     companion object {

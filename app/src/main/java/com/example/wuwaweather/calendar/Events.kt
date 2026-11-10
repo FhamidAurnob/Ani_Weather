@@ -11,7 +11,10 @@ data class CalendarEvent(
     val isHoliday: Boolean,
     /** True for nights of worship that begin after Maghrib on this date (Shab-e-Barat, Shab-e-Qadr…). */
     val isNight: Boolean = false,
-    val isIslamic: Boolean = true
+    val isIslamic: Boolean = true,
+    /** Purnima / Amavasya (shown on the calendar, not in reminders). */
+    val isMoon: Boolean = false,
+    val isFullMoon: Boolean = false
 )
 
 /**
@@ -64,10 +67,26 @@ object Events {
         }
         fixed.filter { it.first == MonthDay.from(date) }.forEach { out += CalendarEvent(date, tr(it.second, it.third), true, isIslamic = false) }
         published.filter { it.first == date }.forEach { out += CalendarEvent(date, tr(it.second, it.third), true, isIslamic = false) }
+        out += moonEvents(date)
+        return out
+    }
+
+    /** Purnima (full moon) / Amavasya (new moon) if the exact moment falls on this local day. */
+    private fun moonEvents(date: LocalDate): List<CalendarEvent> {
+        val zone = java.time.ZoneId.systemDefault()
+        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val out = mutableListOf<CalendarEvent>()
+        if (com.example.wuwaweather.astro.Moon.nextFullMoon(start - 1) < end) {
+            out += CalendarEvent(date, tr("Purnima (full moon)", "পূর্ণিমা"), isHoliday = false, isIslamic = false, isMoon = true, isFullMoon = true)
+        }
+        if (com.example.wuwaweather.astro.Moon.nextNewMoon(start - 1) < end) {
+            out += CalendarEvent(date, tr("Amavasya (new moon)", "অমাবস্যা"), isHoliday = false, isIslamic = false, isMoon = true)
+        }
         return out
     }
 
     /** Events from [from] (inclusive) up to [days] days ahead. */
     fun upcoming(from: LocalDate, hijriOffset: Int, days: Int = 400): List<CalendarEvent> =
-        (0 until days).flatMap { on(from.plusDays(it.toLong()), hijriOffset) }
+        (0 until days).flatMap { on(from.plusDays(it.toLong()), hijriOffset) }.filterNot { it.isMoon }
 }

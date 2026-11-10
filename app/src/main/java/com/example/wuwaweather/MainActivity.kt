@@ -58,16 +58,20 @@ class MainActivity : ComponentActivity() {
                 val vm: WeatherViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
 
-                // Location permission (approximate location is enough for weather)
+                // Location permission: ask for precise (the user can still pick approximate)
+                val locationPermissions = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 val userAsked = remember { mutableStateOf(false) }
                 val permissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission()
-                ) { granted -> vm.onLocationPermissionResult(granted, userAsked.value) }
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { result -> vm.onLocationPermissionResult(result.values.any { it }, userAsked.value) }
 
-                // First launch: offer location once
+                // First launch: offer location once; earlier "approximate only" users get one precise upgrade prompt
                 LaunchedEffect(Unit) {
                     if (vm.shouldAskLocationOnStart()) {
-                        permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        permissionLauncher.launch(locationPermissions)
+                    } else if (vm.shouldAskPreciseOnStart()) {
+                        vm.markPreciseAsked()
+                        permissionLauncher.launch(locationPermissions)
                     }
                 }
 
@@ -85,11 +89,11 @@ class MainActivity : ComponentActivity() {
                             onSearch = vm::addCity,
                             onSuggestion = vm::addSuggestion,
                             onUseLocation = {
-                                if (vm.hasLocationPermission()) {
+                                if (vm.hasPreciseLocation()) {
                                     vm.enableLocation()
                                 } else {
                                     userAsked.value = true
-                                    permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    permissionLauncher.launch(locationPermissions)
                                 }
                             },
                             onSelectPlace = vm::selectPage,
@@ -101,7 +105,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedVisibility(
                         visible = state.showSplash,
                         enter = EnterTransition.None,
-                        exit = fadeOut(tween(700))
+                        exit = fadeOut(tween(600))
                     ) {
                         SplashOverlay()
                     }

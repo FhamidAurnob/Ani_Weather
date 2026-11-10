@@ -12,6 +12,7 @@ import com.example.wuwaweather.data.Home
 import com.example.wuwaweather.data.HomeStore
 import com.example.wuwaweather.data.SettingsData
 import com.example.wuwaweather.data.VeloraSettings
+import com.example.wuwaweather.prayer.AdhanTimes
 import com.example.wuwaweather.prayer.Prayer
 import com.example.wuwaweather.prayer.PrayerCalculator
 import com.example.wuwaweather.prayer.PrayerDay
@@ -58,7 +59,8 @@ object AlarmScheduler {
         for (p in Prayer.values()) {
             val rc = RC_PRAYER + p.ordinal
             if (home == null || p !in s.prayerAlerts) { cancel(context, rc); continue }
-            val at = nextOccurrence(home, s, now) { it[p] }
+            // Follows the "Waqt start / Mosque Adhan" choice in the Prayer tab
+            val at = nextOccurrence(home, s, now) { AdhanTimes.displayTime(it, p, s.useAdhanTimes, s.adhanRules, home.tzOffsetSeconds) }
             if (at == null) cancel(context, rc)
             else schedule(
                 context, rc, at, Notifications.CH_PRAYER,
@@ -115,7 +117,7 @@ object AlarmScheduler {
             .firstOrNull { it.second > now + 5_000 }
         if (next == null) { cancel(context, RC_EVENT); return }
         val (e, at) = next
-        val sameDay = Events.on(e.date, s.hijriOffset).joinToString(" · ") { it.title }
+        val sameDay = Events.on(e.date, s.hijriOffset).filterNot { it.isMoon }.joinToString(" · ") { it.title }
         schedule(
             context, RC_EVENT, at, Notifications.CH_REMINDERS,
             if (e.isNight) tr("Tonight", "আজ রাতে") else tr("Today", "আজ"),

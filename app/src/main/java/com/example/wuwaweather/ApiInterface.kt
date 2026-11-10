@@ -59,12 +59,12 @@ interface OpenMeteoApi {
         @Query("latitude") lat: Double,
         @Query("longitude") lon: Double,
         @Query("current") current: String = "uv_index,precipitation",
-        @Query("daily") daily: String = "uv_index_max",
+        @Query("daily") daily: String = "uv_index_max,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         @Query("minutely_15") minutely15: String = "precipitation",
         @Query("hourly") hourly: String = "precipitation,precipitation_probability,weather_code,wind_gusts_10m,apparent_temperature",
         @Query("timezone") timezone: String = "auto",
         @Query("timeformat") timeFormat: String = "unixtime",
-        @Query("forecast_days") days: Int = 2
+        @Query("forecast_days") days: Int = 10
     ): Response<OpenMeteoUvResponse>
 }
 

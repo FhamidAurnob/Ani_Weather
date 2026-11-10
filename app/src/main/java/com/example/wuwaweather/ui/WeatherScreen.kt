@@ -534,6 +534,7 @@ fun ErrorBanner(message: String?, onDismiss: () -> Unit, modifier: Modifier = Mo
 
 
 /** Language and weather-alert settings, shown at the bottom of the Weather tab. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun AppSettingsCard(onSetLanguage: (String) -> Unit) {
     val context = LocalContext.current
@@ -552,6 +553,15 @@ private fun AppSettingsCard(onSetLanguage: (String) -> Unit) {
         com.example.wuwaweather.alerts.AlarmScheduler.rescheduleAll(context)
     }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        var showAbout by remember { mutableStateOf(false) }
+        if (showAbout) {
+            androidx.compose.material3.ModalBottomSheet(
+                onDismissRequest = { showAbout = false },
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = Color(0xF2121833),
+                contentColor = Velora.TextPrimary
+            ) { AboutContent() }
+        }
         GlassCard(Modifier.fillMaxWidth(), title = tr("Settings", "সেটিংস")) {
             Text(tr("Language", "ভাষা"), style = MaterialTheme.typography.labelSmall, color = Velora.TextTertiary)
             Spacer(Modifier.height(6.dp))
@@ -594,6 +604,7 @@ private fun AppSettingsCard(onSetLanguage: (String) -> Unit) {
             }
         }
         if (s.rainAlerts || s.severeAlerts || s.quakeAlerts || s.cycloneAlerts || s.briefingEnabled) ReliabilityCard()
+        PrimaryButton(tr("About Velora", "Velora সম্পর্কে"), { showAbout = true })
     }
 }
 

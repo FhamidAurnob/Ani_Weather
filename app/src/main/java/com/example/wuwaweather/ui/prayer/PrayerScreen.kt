@@ -53,6 +53,8 @@ import com.example.wuwaweather.data.VeloraSettings
 import com.example.wuwaweather.i18n.I18n
 import com.example.wuwaweather.i18n.Text
 import com.example.wuwaweather.i18n.tr
+import com.example.wuwaweather.prayer.AdhanRule
+import com.example.wuwaweather.prayer.AdhanTimes
 import com.example.wuwaweather.prayer.Madhab
 import com.example.wuwaweather.prayer.Prayer
 import com.example.wuwaweather.prayer.PrayerCalculator
@@ -121,8 +123,12 @@ fun PrayerScreen(bottomPadding: Dp) {
     val hijri = remember(today, s.hijriOffset, s.language) { runCatching { Hijri.of(today, s.hijriOffset) }.getOrNull() }
     val bangla = remember(today, s.language) { Bangabda.of(today) }
 
+    // Times shown follow the "Waqt start / Mosque Adhan" switch
+    val useAdhan = s.useAdhanTimes
+    fun shown(d: com.example.wuwaweather.prayer.PrayerDay, p: Prayer) = AdhanTimes.displayTime(d, p, useAdhan, s.adhanRules, h.tzOffsetSeconds)
     val order = listOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA)
-    val next = order.firstOrNull { day[it] > now }?.let { it to day[it] } ?: (Prayer.FAJR to tomorrow[Prayer.FAJR])
+    val next = order.firstOrNull { shown(day, it) > now }?.let { it to shown(day, it) } ?: (Prayer.FAJR to shown(tomorrow, Prayer.FAJR))
+    // "Now" is based on waqt start, which is when the prayer time actually begins
     val current = order.lastOrNull { day[it] <= now }
 
     FeatureScreen(
@@ -132,7 +138,10 @@ fun PrayerScreen(bottomPadding: Dp) {
     ) {
         item(key = "next") {
             GlassCard(Modifier.fillMaxWidth()) {
-                Text(tr("NEXT PRAYER", "পরবর্তী নামাজ"), style = MaterialTheme.typography.labelMedium, color = Velora.TextTertiary)
+                Text(
+                    if (useAdhan) tr("NEXT ADHAN", "পরবর্তী আজান") else tr("NEXT PRAYER", "পরবর্তী নামাজ"),
+                    style = MaterialTheme.typography.labelMedium, color = Velora.TextTertiary
+                )
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(next.first.label, fontFamily = Manrope, fontWeight = FontWeight.ExtraLight, fontSize = 52.sp, color = Velora.TextPrimary)
@@ -149,6 +158,16 @@ fun PrayerScreen(bottomPadding: Dp) {
 
         item(key = "list") {
             GlassCard(Modifier.fillMaxWidth(), title = tr("Today", "আজ")) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill(tr("Waqt start", "ওয়াক্ত শুরু"), selected = !useAdhan) { update { it.copy(useAdhanTimes = false) } }
+                    Pill(tr("Mosque Adhan", "মসজিদের আজান"), selected = useAdhan) { update { it.copy(useAdhanTimes = true) } }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr("Alerts and Adhan audio follow this choice.", "অ্যালার্ট ও আজানের অডিও এই অনুযায়ী বাজবে।"),
+                    style = MaterialTheme.typography.labelSmall, color = Velora.TextTertiary
+                )
+                Spacer(Modifier.height(8.dp))
                 Prayer.values().forEachIndexed { i, p ->
                     if (i > 0) HorizontalDivider(color = Velora.Divider, thickness = 0.5.dp)
                     val isCurrent = p == current
@@ -169,7 +188,18 @@ fun PrayerScreen(bottomPadding: Dp) {
                             )
                             if (isCurrent) Text(tr("Now", "এখন"), style = MaterialTheme.typography.labelSmall, color = Velora.Accent)
                         }
-                        Text(AlarmScheduler.formatTime(day[p], h.tzOffsetSeconds), style = MaterialTheme.typography.titleMedium, color = Velora.TextPrimary)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(AlarmScheduler.formatTime(shown(day, p), h.tzOffsetSeconds), style = MaterialTheme.typography.titleMedium, color = Velora.TextPrimary)
+                            if (p != Prayer.SUNRISE) {
+                                val other = AdhanTimes.displayTime(day, p, !useAdhan, s.adhanRules, h.tzOffsetSeconds)
+                                if (other != shown(day, p)) {
+                                    Text(
+                                        (if (useAdhan) tr("Starts ", "শুরু ") else tr("Adhan ", "আজান ")) + AlarmScheduler.formatTime(other, h.tzOffsetSeconds),
+                                        style = MaterialTheme.typography.labelSmall, color = Velora.TextTertiary
+                                    )
+                                }
+                            }
+                        }
                         Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = p in s.prayerAlerts,
@@ -202,6 +232,31 @@ fun PrayerScreen(bottomPadding: Dp) {
 
         if (s.prayerAlerts.isNotEmpty() || s.suhurAlert || s.iftarAlert) {
             item(key = "reliable") { ReliabilityCard() }
+        }
+
+        // Mosque Adhan timings
+        item(key = "mosque") {
+            GlassCard(Modifier.fillMaxWidth(), title = tr("Mosque Adhan times", "মসজিদের আজানের সময়")) {
+                Text(
+                    tr("Set when your mosque calls the Adhan: minutes after the waqt starts, or a fixed clock time.",
+                        "আপনার মসজিদে কখন আজান হয় তা সেট করুন: ওয়াক্ত শুরুর কত মিনিট পর, অথবা নির্দিষ্ট সময়।"),
+                    style = MaterialTheme.typography.labelSmall, color = Velora.TextSecondary
+                )
+                Spacer(Modifier.height(6.dp))
+                listOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA).forEach { p ->
+                    val rule = s.adhanRules[p] ?: AdhanTimes.DEFAULTS.getValue(p)
+                    AdhanRuleRow(
+                        prayer = p,
+                        rule = rule,
+                        adhanAt = AlarmScheduler.formatTime(AdhanTimes.adhanTime(day, p, s.adhanRules, h.tzOffsetSeconds), h.tzOffsetSeconds),
+                        onChange = { r -> update { it.copy(adhanRules = it.adhanRules + (p to r)) } },
+                        startMinutes = run {
+                            val local = java.time.Instant.ofEpochMilli(day[p]).atOffset(zone).toLocalTime()
+                            local.hour * 60 + local.minute
+                        }
+                    )
+                }
+            }
         }
 
         // Adhan
@@ -309,3 +364,35 @@ private fun countdown(ms: Long): String {
 private val keepFormatter = DateTimeFormatter.ISO_DATE
 @Suppress("unused")
 private val keepLocale = I18n.locale
+
+
+/** One prayer's Adhan rule: "+15 min" after waqt, or a fixed time like 1:00 PM, with − / + in 5-minute steps. */
+@Composable
+private fun AdhanRuleRow(prayer: Prayer, rule: AdhanRule, adhanAt: String, startMinutes: Int, onChange: (AdhanRule) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(prayer.label, style = MaterialTheme.typography.bodyLarge, color = Velora.TextPrimary)
+            Text(
+                if (rule.fixed) tr("Fixed · Adhan $adhanAt", "নির্দিষ্ট · আজান $adhanAt")
+                else tr("+${rule.minutes} min · Adhan $adhanAt", "+${rule.minutes} মিনিট · আজান $adhanAt"),
+                style = MaterialTheme.typography.labelSmall, color = Velora.TextSecondary
+            )
+        }
+        Pill(tr("Fixed", "নির্দিষ্ট"), selected = rule.fixed) {
+            onChange(
+                if (rule.fixed) AdhanRule(false, 15)
+                else AdhanRule(true, ((startMinutes + 15 + 4) / 5) * 5)   // start from waqt + 15, rounded to 5 min
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Pill("−") {
+            val m = if (rule.fixed) (rule.minutes - 5).coerceAtLeast(0) else (rule.minutes - 5).coerceAtLeast(0)
+            onChange(rule.copy(minutes = m))
+        }
+        Spacer(Modifier.width(4.dp))
+        Pill("+") {
+            val m = if (rule.fixed) (rule.minutes + 5).coerceAtMost(24 * 60 - 5) else (rule.minutes + 5).coerceAtMost(180)
+            onChange(rule.copy(minutes = m))
+        }
+    }
+}

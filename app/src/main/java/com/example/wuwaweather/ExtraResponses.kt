@@ -44,7 +44,14 @@ data class HourlyExtras(
     @SerializedName("apparent_temperature") val apparentTemperature: List<Double?>?
 )
 
-data class UvDaily(@SerializedName("uv_index_max") val uvIndexMax: List<Double?>?)
+data class UvDaily(
+    val time: List<Long>?,
+    @SerializedName("uv_index_max") val uvIndexMax: List<Double?>?,
+    @SerializedName("weather_code") val weatherCode: List<Int?>?,
+    @SerializedName("temperature_2m_max") val tempMax: List<Double?>?,
+    @SerializedName("temperature_2m_min") val tempMin: List<Double?>?,
+    @SerializedName("precipitation_probability_max") val popMax: List<Int?>?
+)
 
 /** OpenWeather geocoding result. */
 data class GeoResult(

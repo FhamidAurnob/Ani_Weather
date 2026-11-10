@@ -243,7 +243,7 @@ private fun MapOverlay(page: MapPage, onOpenBrowser: () -> Unit) {
                 )
             }
         }
-        page.progress < 60 -> Box(Modifier.fillMaxSize().background(Color(0xCC0A0F24)), contentAlignment = Alignment.Center) {
+        page.progress < 100 -> Box(Modifier.fillMaxSize().background(Color(0xCC0A0F24)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Velora.Accent, strokeWidth = 2.dp)
                 Spacer(Modifier.height(10.dp))
